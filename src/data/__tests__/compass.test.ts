@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { buildSpokes, fetchMyCompass, MAX_SPOKES, type CompassTopic } from '../compass';
+import { initAuth, resetAuthForTests, setToken } from '../../lib/auth';
 
 const topic = (id: string, short_title: string): CompassTopic => ({
   id, topic_key: id, title: short_title, short_title, stances: [1, 2, 3, 4, 5].map((value) => ({ value, text: '' })),
@@ -28,7 +29,18 @@ describe('buildSpokes', () => {
   });
 });
 
+// The token lives in memory (audit F6-04). Each test starts signed out: the
+// start-up session check gets a 401, then a test may sign in with setToken.
+const signedOutSession = () =>
+  vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) }));
+
 describe('fetchMyCompass', () => {
+  beforeEach(async () => {
+    resetAuthForTests();
+    vi.stubGlobal('fetch', signedOutSession());
+    await initAuth();
+  });
+
   it('is null when signed out, without calling the API', async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
@@ -37,7 +49,7 @@ describe('fetchMyCompass', () => {
   });
 
   it('reads the signed-in user\'s answers and chosen order with their token', async () => {
-    window.localStorage.setItem('ev_token', 't0k');
+    setToken('t0k');
     const fetchSpy = vi.fn(async (url: string) => ({
       ok: true, status: 200,
       json: async () => (url.endsWith('/compass/answers') ? [{ topic_id: 'a', value: 2 }] : ['a']),
@@ -50,7 +62,7 @@ describe('fetchMyCompass', () => {
   });
 
   it('treats an expired session (401) as signed out', async () => {
-    window.localStorage.setItem('ev_token', 'old');
+    setToken('old');
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) })));
     expect(await fetchMyCompass()).toBeNull();
   });

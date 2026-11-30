@@ -47,7 +47,9 @@ describe('ResultsPhase flow', () => {
     // Results render immediately below the band — no interstitial step.
     expect((await screen.findAllByText(/mike braun/i)).length).toBeGreaterThan(0);
     expect(screen.getByText(/how the candidates stack up/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /calibrate your compass/i })).toBeInTheDocument();
+    // The compass link waits for the sign-in check (audit F6-04: the token is no
+    // longer read synchronously from storage), so wait for it.
+    expect(await screen.findByRole('link', { name: /calibrate your compass/i }, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('announces the reveal with the #1 candidate and agreement count for screen readers', async () => {

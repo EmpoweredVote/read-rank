@@ -10,7 +10,7 @@ import { useAuthState } from './hooks/useAuthState';
 import { useRaceRouteSync } from './hooks/useRaceRouteSync';
 import { useReadRankStore } from './store/useReadRankStore';
 import { searchPoliticians } from './data/api';
-import { extractHashToken, AUTH_HUB_URL } from './lib/auth';
+import { loginUrl } from './lib/auth';
 import { ThemeProvider } from './ThemeProvider';
 import { useTheme } from './themeContext';
 import { parseStateFromAddress } from './utils/parseStateFromAddress';
@@ -68,9 +68,6 @@ function MainApp() {
   }, [isLoggedIn, userId]);
 
   useEffect(() => {
-    // Extract token from hash fragment on initial load (Auth Hub redirect)
-    extractHashToken();
-
     const address = searchParams.get('address');
     if (!address) return;
     const decoded = decodeURIComponent(address);
@@ -108,7 +105,7 @@ function MainApp() {
 
   const handleSignIn = () => {
     track('readrank_sign_in_initiated');
-    window.location.href = `${AUTH_HUB_URL}/login?redirect=${encodeURIComponent(window.location.href)}`;
+    window.location.href = loginUrl();
   };
 
   const profileMenu = loading

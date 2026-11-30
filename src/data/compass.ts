@@ -1,4 +1,4 @@
-import { apiFetch, getToken } from '../lib/auth';
+import { apiFetch, getToken, initAuth } from '../lib/auth';
 
 // Compass data for the results screen's "Your compass" card. Same routes and rules
 // Compass itself and Civic Spaces (useCompassData) use:
@@ -111,6 +111,7 @@ export async function fetchMyCompass(): Promise<MyCompass | null> {
     const { MOCK_MY_COMPASS } = await import('../mocks/compassAnswers');
     return MOCK_MY_COMPASS;
   }
+  await initAuth();
   if (!getToken()) return null;
   const res = await apiFetch('/compass/answers');
   if (!res) return null; // 401: token cleared, treat as signed out
