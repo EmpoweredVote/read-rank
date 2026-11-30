@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { extractHashToken, getToken, setToken, apiFetch, clearToken, API_HUB_URL } from '../lib/auth';
+import { apiFetch, initAuth, session, signOut } from '../lib/auth';
 
 export interface AuthState {
   isLoggedIn: boolean;
@@ -7,78 +7,73 @@ export interface AuthState {
   // userId is captured from /account/me so consumers can stamp ev-context
   // authed-slice writes (260426-mc5).
   userId: string | null;
+  // True until the first session check finishes. Callers show no signed-out
+  // UI ("Sign in") while it is true, so a signed-in visitor never sees it flash.
   loading: boolean;
 }
 
-async function loadProfile(setState: (s: AuthState) => void) {
-  apiFetch('/account/me')
-    .then(async res => {
-      if (res && res.ok) {
-        const data = await res.json();
-        setState({
-          isLoggedIn: true,
-          userName: data.display_name ?? null,
-          userId: data.id ?? null,
-          loading: false,
-        });
-      } else {
-        setState({ isLoggedIn: false, userName: null, userId: null, loading: false });
-      }
-    })
-    .catch(() => setState({ isLoggedIn: false, userName: null, userId: null, loading: false }));
+const SIGNED_OUT: AuthState = { isLoggedIn: false, userName: null, userId: null, loading: false };
+
+async function loadProfile(): Promise<AuthState> {
+  try {
+    const res = await apiFetch('/account/me');
+    if (res && res.ok) {
+      const data = await res.json();
+      return { isLoggedIn: true, userName: data.display_name ?? null, userId: data.id ?? null, loading: false };
+    }
+  } catch {
+    // network failure: fall through
+  }
+  return SIGNED_OUT;
 }
 
 export function useAuthState(): AuthState & { logout: () => Promise<void> } {
   const [state, setState] = useState<AuthState>({ isLoggedIn: false, userName: null, userId: null, loading: true });
 
   useEffect(() => {
-    // Extract token from hash fragment first (Auth Hub redirect)
-    extractHashToken();
-
-    const token = getToken();
-    if (token) {
-      loadProfile(setState);
-      return;
-    }
-
-    // No local token — try silent SSO via accounts.empowered.vote session cookie
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3000);
-
-    fetch(`${API_HUB_URL}/api/auth/session`, {
-      credentials: 'include',
-      signal: controller.signal,
-    })
-      .then(async res => {
-        clearTimeout(timeout);
-        if (res.ok) {
-          const { access_token } = await res.json();
-          setToken(access_token);
-          loadProfile(setState);
-        } else {
-          setState({ isLoggedIn: false, userName: null, userId: null, loading: false });
-        }
-      })
-      .catch(err => {
-        clearTimeout(timeout);
-        if (err.name !== 'AbortError') console.warn('[SSO]', err);
-        setState({ isLoggedIn: false, userName: null, userId: null, loading: false });
-      });
+    let alive = true;
+    const resolve = async () => {
+      // The token lives in memory (lib/auth.ts); the start-up check restores
+      // it from the accounts cookie. One check is shared by every caller.
+      const status = await initAuth();
+      const next = session.get() ? await loadProfile() : SIGNED_OUT;
+      if (alive) setState(next);
+      // The accounts API was down: nothing is signed out (the cookie is
+      // untouched), we just could not ask. Ask again when the tab comes back
+      // or the network returns.
+      if (status === 'unavailable' && !session.get()) watchForRetry();
+    };
+    let stopWatching = () => {};
+    const watchForRetry = () => {
+      const retry = async () => {
+        if (document.visibilityState !== 'visible') return;
+        const result = await session.refresh();
+        if (result.status === 'unavailable') return;
+        stopWatching();
+        if (result.status === 'authenticated' && alive) setState(await loadProfile());
+      };
+      window.addEventListener('online', retry);
+      document.addEventListener('visibilitychange', retry);
+      stopWatching = () => {
+        window.removeEventListener('online', retry);
+        document.removeEventListener('visibilitychange', retry);
+      };
+    };
+    void resolve();
+    // Signed in or out elsewhere on the page (a 401 that the cookie could not fix).
+    const unsubscribe = session.subscribe((token: string | null) => {
+      if (!token && alive) setState(SIGNED_OUT);
+    });
+    return () => {
+      alive = false;
+      unsubscribe();
+      stopWatching();
+    };
   }, []);
 
   const logout = async () => {
-    const token = getToken();
-    try {
-      await fetch(`${API_HUB_URL}/api/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-    } catch (err) {
-      console.error('Logout error:', err);
-    }
-    clearToken();
-    setState({ isLoggedIn: false, userName: null, userId: null, loading: false });
+    await signOut();
+    setState(SIGNED_OUT);
   };
 
   return { ...state, logout };
