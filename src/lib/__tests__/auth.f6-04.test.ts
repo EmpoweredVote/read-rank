@@ -8,7 +8,7 @@ import { renderHook, waitFor } from '@testing-library/react';
  * cookie (`/api/auth/session`).
  *
  * Each test plants a recognisable token in every place the old code could get
- * one (storage, the sign-in hand-off, the session reply) and then reads every
+ * one (storage, the address, the session reply) and then reads every
  * value in both storage areas. The first assertion of the first test is the
  * positive control: the scan does see a planted value.
  */
@@ -80,12 +80,18 @@ describe('Read & Rank keeps the access token out of browser storage (audit F6-04
     expect(sessionStorage.getItem('ev_token')).toBeNull();
   });
 
-  it('takes the sign-in hand-off from the address, clears it, and stores nothing', async () => {
+  it('refuses a token in the address (audit F6-05)', async () => {
     window.history.replaceState(null, '', `/#access_token=${SECRET}`);
     routes.unshift((url) => (url.endsWith('/auth/session') ? new Response(null, { status: 401 }) : undefined));
-    const { useAuthState } = await load();
+    const { auth, useAuthState } = await load();
     const { result } = renderHook(() => useAuthState());
-    await waitFor(() => expect(result.current.isLoggedIn).toBe(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.isLoggedIn).toBe(false);
+    expect(auth.getToken()).toBeNull();
+    const sentSecret = vi
+      .mocked(fetch)
+      .mock.calls.some(([, init]) => JSON.stringify(init?.headers ?? {}).includes(SECRET));
+    expect(sentSecret).toBe(false);
     expect(window.location.hash).toBe('');
     expect(holdsSecret()).toBe(false);
   });
