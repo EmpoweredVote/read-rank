@@ -52,7 +52,7 @@ function ThemeToggle() {
 }
 
 function MainApp() {
-  const { isLoggedIn, userName, userId, loading, logout } = useAuthState();
+  const { isLoggedIn, userName, analyticsId, loading, logout } = useAuthState();
   const { reset, setLocationFilter, phase } = useReadRankStore();
   const { isDark } = useTheme();
 
@@ -63,9 +63,11 @@ function MainApp() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Tie the analytics session to the signed-in user (creates a person profile).
+  // analyticsId, never the account id: it cannot be joined back to the account
+  // outside EV (ev-cto P10-02). No analyticsId = no identify.
   useEffect(() => {
-    if (isLoggedIn && userId) identify(userId);
-  }, [isLoggedIn, userId]);
+    if (isLoggedIn && analyticsId) identify(analyticsId);
+  }, [isLoggedIn, analyticsId]);
 
   useEffect(() => {
     const address = searchParams.get('address');
