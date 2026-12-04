@@ -7,19 +7,22 @@ export interface AuthState {
   // userId is captured from /account/me so consumers can stamp ev-context
   // authed-slice writes (260426-mc5).
   userId: string | null;
+  // The id for PostHog identify(): an HMAC of the account id made by the accounts API
+  // (/account/me analytics_id). Never pass userId to analytics. null = do not identify.
+  analyticsId: string | null;
   // True until the first session check finishes. Callers show no signed-out
   // UI ("Sign in") while it is true, so a signed-in visitor never sees it flash.
   loading: boolean;
 }
 
-const SIGNED_OUT: AuthState = { isLoggedIn: false, userName: null, userId: null, loading: false };
+const SIGNED_OUT: AuthState = { isLoggedIn: false, userName: null, userId: null, analyticsId: null, loading: false };
 
 async function loadProfile(): Promise<AuthState> {
   try {
     const res = await apiFetch('/account/me');
     if (res && res.ok) {
       const data = await res.json();
-      return { isLoggedIn: true, userName: data.display_name ?? null, userId: data.id ?? null, loading: false };
+      return { isLoggedIn: true, userName: data.display_name ?? null, userId: data.id ?? null, analyticsId: data.analytics_id ?? null, loading: false };
     }
   } catch {
     // network failure: fall through
@@ -28,7 +31,7 @@ async function loadProfile(): Promise<AuthState> {
 }
 
 export function useAuthState(): AuthState & { logout: () => Promise<void> } {
-  const [state, setState] = useState<AuthState>({ isLoggedIn: false, userName: null, userId: null, loading: true });
+  const [state, setState] = useState<AuthState>({ isLoggedIn: false, userName: null, userId: null, analyticsId: null, loading: true });
 
   useEffect(() => {
     let alive = true;
