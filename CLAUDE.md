@@ -1,5 +1,7 @@
 # Read & Rank — project notes for Claude
 
+Load the ev-primer skill before writing code; use ev-designer for any UI work.
+
 Read & Rank shows citizens **blind, de-identified candidate quotes** grouped by topic and lets
 them rank them without knowing who said what; identities and full provenance appear only at the
 **reveal**.
