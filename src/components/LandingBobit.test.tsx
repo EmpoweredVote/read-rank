@@ -102,12 +102,12 @@ describe('LandingBobit under reduced motion', () => {
     expect(lastDraw()[1]).toEqual(stillJointsFor(2));
   });
 
-  it('draws the figure with rims in Leremy order, and cuts a rim around the book and the board', () => {
+  it('draws the figure with rims in the default order, and cuts a rim around the book and the board', () => {
     const { container } = render(<LandingBobit steps={STEPS} />);
     const opts = lastDraw()[3] as DrawOpts;
     expect(opts.rim ?? 2).toBeGreaterThan(0);
     expect(opts.scale).toBeGreaterThan(0);
-    expect(opts.order).toBe('leremy');
+    expect(opts.order).toBeUndefined(); // the engine's default order, as in CTC
     expect(compositeOps).not.toContain('destination-out'); // step 1 holds nothing
     for (const step of [2, 3]) {
       compositeOps = [];

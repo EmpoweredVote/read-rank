@@ -85,8 +85,8 @@ export function LandingBobit({ steps }: { steps: BobitStep[] }) {
       ctx.restore();
     }
 
-    // The book and the board are drawn over the whole figure, as before the engine. (The
-    // engine's prop hook would put them under the near arm.) Each gets a rim the engine's
+    // Not the engine's prop hook: it draws props under the near arm, and these sit over both hands.
+    // The book and the board are drawn over the whole figure, as before the engine. Each gets a rim the engine's
     // width: its outline, widened by 2e, is erased from the figure first. The canvas holds
     // only the figure and its shadow, so the gap shows the page behind, like the engine's rims.
     // In figure units; the board un-mirrors itself so its digits read the right way.
@@ -131,7 +131,7 @@ export function LandingBobit({ steps }: { steps: BobitStep[] }) {
       ctx.save();
       ctx.translate(px, ground - 112 * s - lift);
       ctx.scale(face * s, s);
-      const opts: DrawOpts = { color, scale: s, dpr, order: 'leremy' }; // Leremy's order: head drawn last
+      const opts: DrawOpts = { color, scale: s, dpr };
       drawBobit(ctx, j, BOBIT_CFG, opts);
       drawProps(ctx, j, rimUnits(opts), color, board, book, t);
       ctx.restore();
